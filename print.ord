@@ -1,0 +1,185 @@
+// print.ord: show text, numbers and arrays in the console.
+//
+//     #include "print.ord"
+//
+//     print("Hello");              Hello
+//     print("x = ", 5);            x = 5
+//     write("no new line");        stays on the same line
+
+#include "number.ord"
+
+// The Windows functions sit in a namespace so they cannot clash with yours.
+namespace print_windows {
+    extern "kernel32.dll" {
+        void* GetStdHandle(int which);
+        int GetConsoleMode(void* handle, unsigned int* mode);
+        int WriteFile(void* handle, const char* text, unsigned int size, unsigned int* written, void* extra);
+        int WriteConsoleW(void* handle, const unsigned short* text, unsigned int size, unsigned int* written, void* extra);
+        int MultiByteToWideChar(unsigned int page, unsigned int flags, const char* text, int size, unsigned short* wide, int room);
+    }
+}
+
+// Collects the output, so one print is normally one write.
+private struct PrintBuffer {
+    char text[512];
+    int used;
+};
+
+private void print_send(PrintBuffer& out) {
+    void* handle = print_windows::GetStdHandle(-11);
+    unsigned int mode = 0;
+    unsigned int written = 0;
+
+    if (print_windows::GetConsoleMode(handle, &mode) == 0) {
+        // A file or another program: pass the bytes on unchanged.
+        int done = 0;
+        while (done < out.used) {
+            if (print_windows::WriteFile(handle, &out.text + done, (unsigned int)(out.used - done), &written, nullptr) == 0) break;
+            if (written == 0u) break;
+            done += (int)written;
+        }
+        out.used = 0;
+        return;
+    }
+
+    // A console: convert UTF-8, and keep a character that is not complete yet.
+    int ready = out.used;
+    int start = out.used - 1;
+    while (start > 0 && start > out.used - 4 && ((int)out.text[start] & 0xC0) == 0x80) --start;
+    if (start >= 0) {
+        int first = (int)out.text[start] & 0xFF;
+        int length = first >= 0xF0 ? 4 : first >= 0xE0 ? 3 : first >= 0xC0 ? 2 : 1;
+        if (length > 1 && start + length > out.used) ready = start;
+    }
+    // Text that ends in the middle of a character is sent as it is.
+    if (ready == 0) ready = out.used;
+
+    unsigned short wide[512];
+    int count = print_windows::MultiByteToWideChar(65001u, 0u, &out.text, ready, &wide, 512);
+    if (count > 0) print_windows::WriteConsoleW(handle, &wide, (unsigned int)count, &written, nullptr);
+    int left = out.used - ready;
+    for (int i = 0; i < left; ++i) out.text[i] = out.text[ready + i];
+    out.used = left;
+}
+
+private void print_byte(PrintBuffer& out, char value) {
+    if (out.used == 512) print_send(out);
+    out.text[out.used] = value;
+    ++out.used;
+}
+
+private void print_text(PrintBuffer& out, const char (&text)[]) {
+    for (unsigned long i = 0; i < countof(text) && text[i] != '\0'; ++i) print_byte(out, text[i]);
+}
+
+private void print_value(PrintBuffer& out, const char* text) {
+    if (text == nullptr) {
+        print_text(out, "null");
+        return;
+    }
+    while (*text != '\0') {
+        print_byte(out, *text);
+        ++text;
+    }
+}
+
+private void print_value(PrintBuffer& out, char* text) { print_value(out, (const char*)text); }
+
+private void print_value(PrintBuffer& out, char value) { print_byte(out, value); }
+
+private void print_value(PrintBuffer& out, bool value) {
+    if (value) print_text(out, "true");
+    else print_text(out, "false");
+}
+
+private void print_digits(PrintBuffer& out, const char* text, int length) {
+    for (int i = 0; i < length; ++i) print_byte(out, *text[i]);
+}
+
+#define PRINT_NUMBER(T) private void print_value(PrintBuffer& out, T value) { \
+    char text[40]; \
+    int length = number_to_text(&text, value); \
+    print_digits(out, &text, length); \
+}
+PRINT_NUMBER(short)
+PRINT_NUMBER(int)
+PRINT_NUMBER(long)
+PRINT_NUMBER(unsigned char)
+PRINT_NUMBER(unsigned short)
+PRINT_NUMBER(unsigned int)
+PRINT_NUMBER(unsigned long)
+PRINT_NUMBER(float)
+PRINT_NUMBER(double)
+#undef PRINT_NUMBER
+
+// Any other pointer shows its address.
+private template<T> void print_value(PrintBuffer& out, const T* pointer) {
+    if (pointer == nullptr) {
+        print_text(out, "null");
+        return;
+    }
+    unsigned long address = (unsigned long)pointer;
+    print_text(out, "0x");
+    bool started = false;
+    for (int shift = 60; shift >= 0; shift -= 4) {
+        int digit = (int)((address >> shift) & 15ul);
+        if (digit != 0 || shift == 0) started = true;
+        if (started) print_byte(out, (char)(digit < 10 ? 48 + digit : 87 + digit));
+    }
+}
+
+private template<T> void print_value(PrintBuffer& out, T* pointer) { print_value(out, (const T*)pointer); }
+
+// An array of char is text. Any other array shows its elements: [1, 2, 3]
+private template<T> void print_array(PrintBuffer& out, const T (&items)[]) {
+    if (typeof(items[0]) == char || typeof(items[0]) == const char) {
+        print_text(out, items);
+        return;
+    }
+    print_byte(out, '[');
+    for (unsigned long i = 0; i < countof(items); ++i) {
+        if (i > 0) print_text(out, ", ");
+        print_value(out, items[i]);
+    }
+    print_byte(out, ']');
+}
+
+// A grid shows its rows: [[1, 2], [3, 4]]
+private template<T> void print_rows(PrintBuffer& out, const T (&rows)[][]) {
+    print_byte(out, '[');
+    for (unsigned long i = 0; i < countof(rows); ++i) {
+        if (i > 0) print_text(out, ", ");
+        print_value(out, rows[i]);
+    }
+    print_byte(out, ']');
+}
+
+// Sizes known while compiling and sizes known only while running.
+private template<T, long N> void print_value(PrintBuffer& out, const T (&items)[N]) { print_array(out, items); }
+private template<T> void print_value(PrintBuffer& out, const T (&items)[]) { print_array(out, items); }
+private template<T, long N, long M> void print_value(PrintBuffer& out, const T (&rows)[N][M]) { print_rows(out, rows); }
+private template<T> void print_value(PrintBuffer& out, const T (&rows)[][]) { print_rows(out, rows); }
+
+// Anything else needs a text() method that returns what to show.
+private template<T> void print_value(PrintBuffer& out, const T& value) { print_value(out, value.text()); }
+
+private void print_finish(PrintBuffer& out) {
+    while (out.used > 0) print_send(out);
+}
+
+// Shows the values one after another, then starts a new line.
+void print(auto&... values) {
+    PrintBuffer out;
+    out.used = 0;
+    for (auto& value : values) print_value(out, value);
+    print_byte(out, '\n');
+    print_finish(out);
+}
+
+// Shows the values one after another and stays on the same line.
+void write(auto&... values) {
+    PrintBuffer out;
+    out.used = 0;
+    for (auto& value : values) print_value(out, value);
+    print_finish(out);
+}

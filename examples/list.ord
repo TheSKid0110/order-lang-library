@@ -1,0 +1,27 @@
+#include "../print.ord"
+#include "../list.ord"
+
+struct Player {
+    string name;
+    int score;
+
+    // sort uses < and print uses text().
+    bool operator<(const Player& other) const { return score < other.score; }
+    string text() const { return name + ": " + score; }
+};
+
+int main() {
+    list<string> shopping;
+    shopping.add("milk", "bread", "apples");
+    shopping.sort();
+    shopping.remove_last();
+    print(shopping);
+
+    list<Player> players;
+    players.add(Player{string{"Ada"}, 40}, Player{string{"Bob"}, 25});
+    players.add(Player{string{"Cy"}, 31});
+    players[1].score += 10;
+    players.sort();
+    for (long i = 0; i < players.length(); ++i) print(i + 1, ". ", players[i]);
+    return 0;
+}

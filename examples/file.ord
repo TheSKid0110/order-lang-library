@@ -1,0 +1,24 @@
+#include "../print.ord"
+#include "../file.ord"
+
+// Keeps a list of names in a file, sorted.
+int main() {
+    list<string> names;
+    if (!read_lines("names.txt", names)) print("Starting a new list");
+
+    names.add("Mia", "Ada");
+    names.sort();
+    if (!write_lines("names.txt", names)) {
+        print("Could not save names.txt");
+        return 1;
+    }
+    print("Saved ", names);
+
+    append_file("names.txt", "Zoe\n");
+    string text;
+    read_file("names.txt", text);
+    write(text);
+
+    delete_file("names.txt");
+    return 0;
+}

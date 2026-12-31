@@ -1,0 +1,110 @@
+#include "../print.ord"
+#include "../file.ord"
+
+// Makes files named file_test_... in the folder it runs in, and deletes them.
+extern "kernel32.dll" {
+    void* CreateFileW(const unsigned short* path, unsigned int access, unsigned int share, void* security, unsigned int mode, unsigned int flags, void* model);
+    int CloseHandle(void* file);
+}
+
+int main() {
+    const char* name = &"file_test_a.txt";
+    string text{"old"};
+    print(file_exists(name));
+    print(delete_file(name));
+    print(read_file(name, text));
+    print(text.length());
+
+    print(write_file(name, "Hello\nWorld"));
+    print(file_exists(name));
+    print(read_file(name, text));
+    print(text);
+    print(append_file(name, string{"!"}));
+    print(append_file("file_test_b.txt", "new"));
+    read_file("file_test_a.txt", text);
+    print(text, " ", text.length());
+    read_file(string{"file_test_b.txt"}, text);
+    print(text);
+    print(write_file(name, "short"));
+    print(read_file(name, text));
+    print(text);
+    print(write_file(name, ""));
+    print(read_file(name, text));
+    print(text.length());
+
+    // Line endings: Windows, plain, empty lines and a last line without one.
+    list<string> lines;
+    lines.add("gone");
+    write_file(name, "one\r\n\r\ntwo\nthree\r\n\n last ");
+    print(read_lines(name, lines));
+    print(lines.length(), " ", lines);
+    write_file(name, "a\n");
+    read_lines(name, lines);
+    print(lines);
+    write_file(name, "");
+    read_lines(name, lines);
+    print(lines);
+    string marked;
+    marked += (char)0xEF;
+    marked += (char)0xBB;
+    marked += (char)0xBF;
+    write_file(name, marked + "first\nsecond");
+    read_lines(name, lines);
+    print(lines, " ", lines[0].length());
+    print(write_lines(name, lines));
+    print(read_file(name, text));
+    print(text.length());
+    list<int> numbers;
+    numbers.add(5, -7);
+    write_lines(name, numbers);
+    read_lines(name, lines);
+    print(lines);
+    print(read_lines("file_test_missing.txt", lines));
+    print(lines.length());
+
+    // Every byte value, in more than one block.
+    string all;
+    for (int i = 0; i < 3000000; ++i) all += (char)(i * 7 + i / 256);
+    print(write_file(name, all));
+    print(read_file(name, text));
+    print(text == all, " ", text.length());
+
+    // The path may be the string that receives the text.
+    write_file(name, "inside");
+    string both{name};
+    print(read_file(both, both));
+    print(both);
+
+    // Names with other letters, checked against the name Windows itself sees.
+    print(write_file("file_test_é世.txt", "x"));
+    print(file_exists("file_test_é世.txt"));
+    unsigned short wide[17]{102, 105, 108, 101, 95, 116, 101, 115, 116, 95, 0xE9, 0x4E16, 46, 116, 120, 116, 0};
+    void* open = CreateFileW(&wide, 0x80000000u, 0u, nullptr, 3u, 0u, nullptr);
+    print((long)open != -1l);
+    // Another program has it open and does not share it.
+    print(read_file("file_test_é世.txt", text));
+    print(write_file("file_test_é世.txt", "y"));
+    print(delete_file("file_test_é世.txt"));
+    CloseHandle(open);
+    print(read_file("file_test_é世.txt", text));
+    print(text);
+
+    // Things that cannot work.
+    string cut{"file_test_b.txt"};
+    cut += '\0';
+    cut += "more";
+    string broken{"file_test_"};
+    broken += (char)0xFF;
+    print(delete_file(cut));
+    print(write_file(broken, "x"));
+    print(write_file("", "x"));
+    print(read_file(".", text));
+    print(file_exists("."));
+    print(write_file("no_such_folder/a.txt", "x"));
+
+    print(delete_file(name));
+    print(delete_file("file_test_b.txt"));
+    print(delete_file("file_test_é世.txt"));
+    print(file_exists(name));
+    return 0;
+}

@@ -1,0 +1,90 @@
+#include "../string.ord"
+#include "../print.ord"
+
+struct Person {
+    string name;
+    int age;
+};
+
+struct Point {
+    int x;
+    int y;
+    string text() const { return string{"("} + x + ", " + y + ")"; }
+};
+
+string shared{"global"};
+
+string greet(const string& name) { return "Hi " + name + '!'; }
+void change(string& target) { target += "+"; }
+string copied(string value) { value += "?"; return value; }
+
+int main() {
+    string empty;
+    print("[", empty, "] ", empty.length(), " ", empty.is_empty(), " ", empty == "");
+    string s{"Hello"};
+    print(s, " ", s.length(), " ", s[1]);
+    s[0] = 'J';
+    print(s);
+
+    // Joining
+    string t = s + ", " + "world" + '!';
+    print(t);
+    t += s;
+    t += t;
+    print(t, " ", t.length());
+    string n{"n="};
+    n += 5; n += ' '; n += -2.5; n += ' '; n += 9999999999l; n += ' '; n += 0.1f;
+    print(n);
+    print(string{"a"} + 1 + 'b' + 2.0 + "c", " ", 7 + string{" up"});
+
+    // Copies are separate
+    string u = t;
+    u = "short";
+    string v{u};
+    v += "er";
+    print(u, " ", v);
+    u = u;
+    u += u.text() + 2;
+    print(u);
+    u = "a much longer piece of text than before";
+    print(u);
+
+    // Comparing
+    print(string{"abc"} == "abc", " ", string{"abc"} != "abc", " ", "abc" == string{"abd"});
+    print(string{"abc"} < "abd", " ", string{"ab"} < "abc", " ", string{"b"} > "abc", " ", string{"Z"} < "a", " ", string{"z"} < "é");
+    print(string{"a"} <= "a", " ", string{"a"} >= "b", " ", "a" < string{"b"});
+
+    // Searching
+    string line{"one two one"};
+    print(line.find("one"), " ", line.find("one", 1), " ", line.find("three"), " ", line.find('t'), " ", line.find(""));
+    print(line.contains("two"), " ", line.contains("Two"), " ", line.starts_with("one"), " ", line.ends_with("one"), " ", line.ends_with("two"));
+    print(line.starts_with("one two one and more"), " ", line.ends_with(""), " ", empty.contains("a"), " ", empty.find(""));
+    print("[", line.part(4, 3), "] [", line.part(8, 100), "] [", line.part(50, 2), "] [", line.part(-3, 3), "]");
+
+    // Changing
+    line.replace("one", "1");
+    print(line);
+    line.replace("1", "eleven");
+    print(line);
+    line.replace("", "x");
+    line.replace("none", "x");
+    line.replace("eleven two eleven", "");
+    print("[", line, "]");
+    t.clear();
+    print("[", t, "] ", t.length());
+    t += "again";
+    print(t);
+
+    // Everywhere a value can live
+    string words[3]{string{"x"}, string{"y"}, string{"z"}};
+    words[1] += "y";
+    print(words);
+    Person p{string{"Ada"}, 36};
+    Person q = p;
+    q.name += " L";
+    print(p.name, " ", q.name, " ", q.age);
+    change(shared);
+    print(shared, " ", greet(string{"Bo"}), " ", greet(s), " ", copied(s), " ", s);
+    print(Point{3, 4});
+    return 0;
+}

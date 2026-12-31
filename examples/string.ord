@@ -1,0 +1,23 @@
+#include "../print.ord"
+#include "../string.ord"
+
+struct Player {
+    string name;
+    int score;
+
+    // print uses this to show a Player.
+    string text() const { return name + " has " + score + " points"; }
+};
+
+int main() {
+    Player player{string{"Ada"}, 40};
+    player.score += 2;
+    print(player);
+
+    string message{"I like tea. Tea is good."};
+    message.replace("tea", "coffee");
+    message.replace("Tea", "Coffee");
+    print(message);
+    if (message.starts_with("I like")) print("Found at ", message.find("Coffee"));
+    return 0;
+}

@@ -1,0 +1,49 @@
+#include "../print.ord"
+
+int main() {
+    print("Hello");
+    print();
+    print("x = ", 5, ", y = ", -7);
+    write("a", 'b');
+    print("c");
+    print(true, " ", false);
+    print(9223372036854775807l, " ", -9223372036854775807l - 1l, " ", 0);
+    print(18446744073709551615ul, " ", 4294967295u);
+    print((unsigned char)200, " ", (short)-5, " ", (unsigned short)65535);
+    print(1.0, " ", 0.1, " ", 0.1 + 0.2, " ", -2.5, " ", 0.1f, " ", 1.0f / 3.0f);
+    print(1e20, " ", 1e-7, " ", 1.5e300, " ", 123456789.0, " ", 5e-324);
+    double zero = 0.0;
+    print(1.0 / zero, " ", -1.0 / zero, " ", zero / zero, " ", -zero);
+    int numbers[3]{1, 2, 3};
+    print(numbers);
+    print("numbers: ", numbers, "!");
+    double halves[2]{0.5, 1.0};
+    print(halves);
+    int grid[2][3]{{1, 2, 3}, {4, 5, 6}};
+    print(grid);
+    int none[0];
+    print(none);
+    char name[8]{"Order"};
+    print(name, "|");
+    char full[3];
+    full[0] = 'a'; full[1] = 'b'; full[2] = 'c';
+    print(full);
+    const char* pointer = &"pointer text";
+    print(pointer);
+    const char* missing = nullptr;
+    print(missing);
+    int* nothing = nullptr;
+    print(nothing, " ", (void*)0xABCul);
+    int n = 4;
+    int sized[n];
+    for (int i = 0; i < n; ++i) sized[i] = i * i;
+    print(sized);
+    const int* fixed = nullptr;
+    print(fixed);
+    print("é € 😀");
+    char big[1200];
+    for (int i = 0; i < 1199; ++i) big[i] = (char)(97 + i % 26);
+    big[1199] = '.';
+    print(big);
+    return 0;
+}

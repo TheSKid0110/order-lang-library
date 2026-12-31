@@ -1,0 +1,276 @@
+// list.ord: a list of any type that grows.
+//
+//     #include "list.ord"
+//
+//     list<int> numbers;
+//     numbers.add(3, 1, 2);
+//     numbers.sort();
+//     numbers[0] = 10;
+//
+// Positions start at 0. A list cleans up after itself, and copies are separate.
+
+#include "string.ord"
+
+// Numbers and pointers are kept side by side. Any other type gets its own
+// storage and the list keeps its address, so growing never copies an object.
+private template<T> int list_kind(T* type) { return 0; }
+private template<T> bool list_kind(T** type) { return true; }
+#define LIST_PLAIN(T) private bool list_kind(T* type) { return true; }
+LIST_PLAIN(bool)
+LIST_PLAIN(char)
+LIST_PLAIN(short)
+LIST_PLAIN(int)
+LIST_PLAIN(long)
+LIST_PLAIN(unsigned char)
+LIST_PLAIN(unsigned short)
+LIST_PLAIN(unsigned int)
+LIST_PLAIN(unsigned long)
+LIST_PLAIN(float)
+LIST_PLAIN(double)
+#undef LIST_PLAIN
+#define LIST_IS_PLAIN (typeof(list_kind((T*)nullptr)) == bool)
+
+template<T>
+struct list {
+private:
+    void* data; // T items, or T* addresses of items
+    long used;
+    long room;
+
+    T* at(long position) const {
+        if (LIST_IS_PLAIN) return (T*)data + position;
+        else return *((T**)data + position);
+    }
+
+    // Makes room for more items. Returns the old storage for the caller to free
+    // once the new items are in, because they may be copies of old ones.
+    void* grow(long wanted) {
+        if (wanted <= room) return nullptr;
+        room = wanted < room * 2l ? room * 2l : wanted;
+        if (room < 4l) room = 4;
+        void* old = data;
+        if (LIST_IS_PLAIN) {
+            data = alloc((unsigned long)room * sizeof(T));
+            list_copy((T*)old, (T*)data, used);
+        } else {
+            data = alloc((unsigned long)room * sizeof(void*));
+            list_copy((T**)old, (T**)data, used);
+        }
+        return old;
+    }
+
+    // Moves the items from position on, once there is room.
+    void open(long position) {
+        ++used;
+        if (LIST_IS_PLAIN) list_shift((T*)data, position, used);
+        else list_shift((T**)data, position, used);
+    }
+
+    // The item is made before the others move, because it may be one of them.
+    template<V> void put(long position, const V& value) {
+        if (LIST_IS_PLAIN) {
+            T item = value;
+            open(position);
+            *((T*)data)[position] = item;
+        } else {
+            T* item = nullptr;
+            if (typeof(value) == T || typeof(value) == const T) item = (T*)new T[1]{value};
+            else item = new T{value};
+            open(position);
+            *((T**)data)[position] = item;
+        }
+    }
+
+    void copy(const list& other) {
+        data = nullptr;
+        used = 0;
+        room = 0;
+        grow(other.used);
+        for (long i = 0; i < other.used; ++i) put(used, *other.at(i));
+    }
+
+public:
+    list() {
+        data = nullptr;
+        used = 0;
+        room = 0;
+    }
+    list(const list& other) { copy(other); }
+    list(const T (&items)[]) {
+        data = nullptr;
+        used = 0;
+        room = 0;
+        grow((long)countof(items));
+        for (unsigned long i = 0; i < countof(items); ++i) put(used, items[i]);
+    }
+    ~list() {
+        clear();
+        free data;
+    }
+
+    list& operator=(const list& other) {
+        // Copy before freeing: the other list may be inside this one.
+        list fresh = other;
+        void* old = data;
+        long count = used;
+        data = fresh.data;
+        used = fresh.used;
+        room = fresh.room;
+        fresh.data = old;
+        fresh.used = count;
+        return *this;
+    }
+
+    long length() const { return used; }
+    bool is_empty() const { return used == 0l; }
+
+    // The position is not checked.
+    T& operator[](long position) { return *at(position); }
+    const T& operator[](long position) const { return *at(position); }
+
+    // Adds one or more items at the end.
+    void add(auto&... values) {
+        void* old = grow(used + (long)countof(values));
+        for (auto& value : values) put(used, value);
+        free old;
+    }
+
+    // Puts an item at a position and moves the later ones up.
+    template<V> void insert(long position, const V& value) {
+        if (position < 0l) position = 0;
+        if (position > used) position = used;
+        void* old = grow(used + 1l);
+        put(position, value);
+        free old;
+    }
+
+    // Takes an item out and moves the later ones down.
+    void remove_at(long position) {
+        if (position < 0l || position >= used) return;
+        T* item = at(position);
+        --used;
+        if (LIST_IS_PLAIN) list_close((T*)data, position, used);
+        else {
+            list_close((T**)data, position, used);
+            delete item;
+        }
+    }
+
+    void remove_last() { remove_at(used - 1l); }
+
+    // Removes every item and keeps the room for new ones.
+    void clear() {
+        while (used > 0l) remove_last();
+    }
+
+    // The position of the first equal item, or -1.
+    template<V> long find(const V& value) const {
+        for (long i = 0; i < used; ++i) {
+            if (*at(i) == value) return i;
+        }
+        return -1l;
+    }
+
+    template<V> bool contains(const V& value) const { return find(value) >= 0l; }
+
+    // Smallest first, using <. Equal items keep their order.
+    void sort() {
+        if (used < 2l) return;
+        void* spare = nullptr;
+        if (LIST_IS_PLAIN) {
+            spare = alloc((unsigned long)used * sizeof(T));
+            list_sort<T>((T*)data, (T*)spare, used);
+        } else {
+            spare = alloc((unsigned long)used * sizeof(void*));
+            list_sort<T>((T**)data, (T**)spare, used);
+        }
+        free spare;
+    }
+
+    void reverse() {
+        for (long i = 0; i < used / 2l; ++i) {
+            if (LIST_IS_PLAIN) list_swap((T*)data + i, (T*)data + (used - 1l - i));
+            else list_swap((T**)data + i, (T**)data + (used - 1l - i));
+        }
+    }
+
+    // All items as text, so print can show a list: [1, 2, 3]
+    string text() const {
+        string result{"["};
+        for (long i = 0; i < used; ++i) {
+            if (i > 0l) result += ", ";
+            list_show(result, *at(i));
+        }
+        result += "]";
+        return result;
+    }
+};
+#undef LIST_IS_PLAIN
+
+private template<S> void list_copy(const S* from, S* into, long count) {
+    for (long i = 0; i < count; ++i) *into[i] = *from[i];
+}
+
+private template<S> void list_shift(S* slots, long position, long count) {
+    for (long i = count - 1l; i > position; --i) *slots[i] = *slots[i - 1l];
+}
+
+private template<S> void list_close(S* slots, long position, long count) {
+    for (long i = position; i < count; ++i) *slots[i] = *slots[i + 1l];
+}
+
+private template<S> void list_swap(S* first, S* second) {
+    S kept = *first;
+    *first = *second;
+    *second = kept;
+}
+
+// Sorts runs of 1, 2, 4... items by merging neighbours back and forth.
+private template<T, S> void list_sort(S* slots, S* spare, long count) {
+    S* from = slots;
+    S* into = spare;
+    for (long run = 1; run < count; run *= 2l) {
+        for (long start = 0; start < count; start += run * 2l) {
+            long middle = start + run < count ? start + run : count;
+            long end = middle + run < count ? middle + run : count;
+            long left = start;
+            long right = middle;
+            for (long i = start; i < end; ++i) {
+                bool take_right = left == middle;
+                if (!take_right && right < end) {
+                    if (typeof(*from) == T) take_right = *from[right] < *from[left];
+                    else take_right = **from[right] < **from[left];
+                }
+                if (take_right) { *into[i] = *from[right]; ++right; }
+                else { *into[i] = *from[left]; ++left; }
+            }
+        }
+        S* other = from;
+        from = into;
+        into = other;
+    }
+    if (from != slots) list_copy(from, slots, count);
+}
+
+private void list_show(string& out, bool value) {
+    if (value) out += "true";
+    else out += "false";
+}
+private void list_show(string& out, const string& value) { out += value; }
+private void list_show(string& out, const char* value) { out += value; }
+private void list_show(string& out, char* value) { out += value; }
+#define LIST_SHOW(T) private void list_show(string& out, T value) { out += value; }
+LIST_SHOW(char)
+LIST_SHOW(short)
+LIST_SHOW(int)
+LIST_SHOW(long)
+LIST_SHOW(unsigned char)
+LIST_SHOW(unsigned short)
+LIST_SHOW(unsigned int)
+LIST_SHOW(unsigned long)
+LIST_SHOW(float)
+LIST_SHOW(double)
+#undef LIST_SHOW
+
+// Anything else needs a text() method that returns what to show.
+private template<T> void list_show(string& out, const T& value) { out += value.text(); }

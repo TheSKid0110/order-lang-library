@@ -1,0 +1,196 @@
+#include "../print.ord"
+#include "../list.ord"
+
+int alive;
+
+struct Tree {
+    string name;
+    list<Tree> children;
+};
+
+// Keeps its own address, so a list that moved its bytes would break it.
+struct Tracked {
+    int id;
+    Tracked* self;
+    Tracked(int n) { id = n; self = this; ++alive; }
+    Tracked(const Tracked& other) { id = other.id; self = this; ++alive; }
+    ~Tracked() { --alive; self = nullptr; }
+    bool good() const { return self == this; }
+    string text() const { return string{"#"} + id; }
+};
+
+struct Player {
+    string name;
+    int score;
+    bool operator<(const Player& other) const { return score < other.score; }
+    bool operator==(const Player& other) const { return name == other.name; }
+    string text() const { return name + " " + score; }
+};
+
+// Has none of the operators or text(), and cannot be made without a value.
+struct Plain {
+    const int fixed;
+    Plain(int n) { fixed{n}; }
+};
+
+list<int> up_to(int n) {
+    list<int> result;
+    for (int i = 1; i <= n; ++i) result.add(i);
+    return result;
+}
+
+long total(const list<int>& items) {
+    long sum = 0;
+    for (long i = 0; i < items.length(); ++i) sum += items[i];
+    return sum;
+}
+
+int main() {
+    list<int> numbers;
+    print(numbers, " ", numbers.length(), " ", numbers.is_empty());
+    numbers.add(3, 1, 2);
+    numbers.add(5);
+    print(numbers, " ", numbers.length(), " ", numbers.is_empty());
+    numbers[0] = 10;
+    numbers.insert(0l, 7);
+    numbers.insert(2l, 8);
+    numbers.insert(99l, 9);
+    numbers.insert(-4l, 6);
+    print(numbers);
+    numbers.sort();
+    print(numbers);
+    numbers.reverse();
+    print(numbers);
+    numbers.remove_at(0l);
+    numbers.remove_at(2l);
+    numbers.remove_at(50l);
+    numbers.remove_at(-1l);
+    numbers.remove_last();
+    print(numbers, " find 5: ", numbers.find(5), " find 77: ", numbers.find(77), " ", numbers.contains(2));
+
+    list<int> copy = numbers;
+    copy[0] = 100;
+    copy.add(copy[0]);
+    print(numbers, " ", copy);
+    numbers = copy;
+    numbers = numbers;
+    copy.clear();
+    print(numbers, " ", copy, " ", total(numbers));
+    int array[4]{4, 3, 2, 1};
+    list<int> made{array};
+    print(made, " ", up_to(5));
+
+    // Adding items of the list itself while it grows.
+    list<int> twice;
+    twice.add(1, 2, 3, 4);
+    twice.add(twice[0], twice[1], twice[2]);
+    for (int i = 0; i < 9; ++i) twice.insert(0l, twice[twice.length() - 1l]);
+    print(twice);
+
+    // Assigning a part of a tree to the tree.
+    Tree tree;
+    tree.name = "root";
+    tree.children.add(Tree{string{"leaf"}, list<Tree>{}});
+    tree.children[0].children.add(tree.children[0]);
+    tree = tree.children[0];
+    print(tree.name, " ", tree.children.length(), " ", tree.children[0].name);
+    tree.children = tree.children[0].children;
+    print(tree.children.length());
+    list<int> self;
+    self.add(1);
+    for (int i = 0; i < 20; ++i) self.add(self[0]);
+    print(total(self));
+
+    list<string> names;
+    names.add("Mia", "ada", "Zoe");
+    names.add(string{"Bob"});
+    for (int i = 0; i < 6; ++i) names.add(names[0]);
+    names[4] += "!";
+    names.sort();
+    print(names);
+    print(names.find("Zoe"), " ", names.contains("Eve"), " ", names[0].length());
+    names.remove_last();
+    list<string> other = names;
+    other[0] = "changed";
+    print(names[0], " ", other[0]);
+
+    list<Player> players;
+    players.add(Player{string{"Ada"}, 5}, Player{string{"Bob"}, 3}, Player{string{"Cy"}, 5}, Player{string{"Di"}, 1});
+    players.sort();
+    print(players);
+    print(players.find(Player{string{"Cy"}, 0}));
+    players[0].score = 50;
+    print(players[0]);
+
+    list<list<int>> grid;
+    grid.add(up_to(2), up_to(0), up_to(3));
+    grid[1].add(9);
+    print(grid, " ", grid[2][1]);
+
+    {
+        list<Tracked> items;
+        for (int i = 0; i < 100; ++i) items.add(Tracked{i});
+        items.insert(50l, items[99]);
+        items.remove_at(0l);
+        list<Tracked> second = items;
+        second = items;
+        items.reverse();
+        bool good = true;
+        for (long i = 0; i < items.length(); ++i) {
+            if (!items[i].good() || !second[i].good()) good = false;
+        }
+        Tracked& kept = items[3];
+        int id = kept.id;
+        for (int i = 0; i < 1000; ++i) items.add(i);
+        print(good, " ", alive, " ", items[0], " ", second[49], " ", kept.id == id && kept.good());
+    }
+    print("alive ", alive);
+
+    list<Plain> plain;
+    plain.add(4, 5);
+    print(plain[1].fixed);
+
+    int one{1};
+    int two{2};
+    list<int*> pointers;
+    pointers.add(&two, &one, (int*)nullptr);
+    print(*pointers[0], " ", pointers.find(&one), " ", pointers[2] == nullptr);
+    list<const char*> words;
+    words.add(&"x", &"yz");
+    print(words);
+
+    list<double> reals;
+    reals.add(2.5, 0.1, -1.0);
+    reals.sort();
+    list<char> letters;
+    letters.add('b', 'a');
+    list<bool> flags;
+    flags.add(true, false);
+    list<unsigned char> bytes;
+    bytes.add(200, 7);
+    list<unsigned long> large;
+    large.add(18446744073709551615ul, 1ul);
+    list<short> small;
+    small.add(-5);
+    print(reals, letters, flags, bytes, large, small);
+
+    // Many items: check order, and that equal items keep theirs.
+    list<int> many;
+    unsigned int seed = 1;
+    for (int i = 0; i < 100000; ++i) {
+        seed = seed * 1103515245u + 12345u;
+        many.add((int)(seed >> 8) % 1000);
+    }
+    long before = total(many);
+    many.sort();
+    bool ordered = total(many) == before;
+    for (long i = 1; i < many.length(); ++i) {
+        if (many[i - 1l] > many[i]) ordered = false;
+    }
+    print(many.length(), " ", ordered);
+    list<Player> equal;
+    for (int i = 0; i < 1000; ++i) equal.add(Player{string{""} + i, i % 3});
+    equal.sort();
+    print(equal[0].name, " ", equal[1].name, " ", equal[334].name, " ", equal[999].name);
+    return 0;
+}

@@ -1,0 +1,145 @@
+// file.ord: read and write whole files.
+//
+//     #include "file.ord"
+//
+//     string text;
+//     if (read_file("notes.txt", text)) print(text);
+//     write_file("copy.txt", text);
+//
+// Every function returns true when it worked. Paths are UTF-8 text and start
+// from the folder the program runs in.
+
+#include "list.ord"
+
+// The Windows functions sit in a namespace so they cannot clash with yours.
+namespace file_windows {
+    extern "kernel32.dll" {
+        void* CreateFileW(const unsigned short* path, unsigned int access, unsigned int share, void* security, unsigned int mode, unsigned int flags, void* model);
+        int ReadFile(void* file, char* text, unsigned int size, unsigned int* done, void* extra);
+        int WriteFile(void* file, const char* text, unsigned int size, unsigned int* done, void* extra);
+        int CloseHandle(void* file);
+        int DeleteFileW(const unsigned short* path);
+        unsigned int GetFileAttributesW(const unsigned short* path);
+        int MultiByteToWideChar(unsigned int page, unsigned int flags, const char* text, int size, unsigned short* wide, int room);
+    }
+}
+
+// The path as Windows wants it, or null if it is not valid text.
+private struct FilePath {
+    unsigned short* wide;
+
+    FilePath(const string& path) {
+        wide = nullptr;
+        // A zero inside would silently cut the path short.
+        for (long i = 0; i < path.length(); ++i) {
+            if (path[i] == '\0') return;
+        }
+        int size = file_windows::MultiByteToWideChar(65001u, 8u, path.text(), -1, nullptr, 0);
+        if (size <= 0) return;
+        wide = (unsigned short*)alloc((unsigned long)size * 2ul);
+        file_windows::MultiByteToWideChar(65001u, 8u, path.text(), -1, wide, size);
+    }
+    ~FilePath() { free wide; }
+};
+
+private void* file_open(const string& path, unsigned int access, unsigned int share, unsigned int mode) {
+    FilePath name{path};
+    if (name.wide == nullptr) return nullptr;
+    void* file = file_windows::CreateFileW(name.wide, access, share, nullptr, mode, 128u, nullptr);
+    if ((long)file == -1l) return nullptr;
+    return file;
+}
+
+private bool file_read(const string& path, string& text) {
+    // 0x80000000 is reading, 7 lets other programs keep using it, 3 needs it to exist.
+    void* file = file_open(path, 0x80000000u, 7u, 3u);
+    text.clear();
+    if (file == nullptr) return false;
+    char* block = (char*)alloc(65536);
+    unsigned int done = 0;
+    bool good = true;
+    while (true) {
+        good = file_windows::ReadFile(file, block, 65536u, &done, nullptr) != 0;
+        if (!good || done == 0u) break;
+        text.append(block, (long)done);
+    }
+    free block;
+    file_windows::CloseHandle(file);
+    if (!good) text.clear();
+    return good;
+}
+
+private bool file_save(const string& path, const string& text, unsigned int access, unsigned int mode) {
+    void* file = file_open(path, access, 1u, mode);
+    if (file == nullptr) return false;
+    long at = 0;
+    bool good = true;
+    while (good && at < text.length()) {
+        long size = text.length() - at;
+        if (size > 1048576l) size = 1048576;
+        unsigned int done = 0;
+        good = file_windows::WriteFile(file, text.text() + at, (unsigned int)size, &done, nullptr) != 0 && done > 0u;
+        at += (long)done;
+    }
+    if (file_windows::CloseHandle(file) == 0) good = false;
+    return good;
+}
+
+// Reads the whole file into text. If that fails, text is empty.
+template<P> bool read_file(const P& path, string& text) { return file_read(string{path}, text); }
+
+// Makes the file, or replaces everything in it.
+template<P> bool write_file(const P& path, const string& text) { return file_save(string{path}, text, 0x40000000u, 2u); }
+template<P, T> bool write_file(const P& path, const T& text) { return write_file(path, string{text}); }
+
+// Adds text at the end, and makes the file if it is not there.
+template<P> bool append_file(const P& path, const string& text) { return file_save(string{path}, text, 4u, 4u); }
+template<P, T> bool append_file(const P& path, const T& text) { return append_file(path, string{text}); }
+
+// Reads each line without its line ending. If that fails, lines is empty.
+template<P> bool read_lines(const P& path, list<string>& lines) {
+    string text;
+    bool good = read_file(path, text);
+    lines.clear();
+    if (good) file_split(text, lines);
+    return good;
+}
+
+// Writes each item on its own line. Numbers work too.
+template<P, T> bool write_lines(const P& path, const list<T>& lines) {
+    string text;
+    for (long i = 0; i < lines.length(); ++i) {
+        text += lines[i];
+        text += '\n';
+    }
+    return write_file(path, text);
+}
+
+private void file_split(const string& text, list<string>& lines) {
+    long start = 0;
+    // Some programs put three marker bytes in front of UTF-8 text.
+    if (text.length() >= 3l && ((int)text[0] & 0xFF) == 0xEF && ((int)text[1] & 0xFF) == 0xBB && ((int)text[2] & 0xFF) == 0xBF) start = 3;
+    for (long i = start; i < text.length(); ++i) {
+        if (text[i] != '\n') continue;
+        long end = i;
+        if (end > start && text[end - 1l] == '\r') --end;
+        lines.add(text.part(start, end - start));
+        start = i + 1l;
+    }
+    if (start < text.length()) lines.add(text.part(start, text.length() - start));
+}
+
+// True for a file, false for a folder or nothing.
+template<P> bool file_exists(const P& path) {
+    FilePath name{string{path}};
+    if (name.wide == nullptr) return false;
+    unsigned int found = file_windows::GetFileAttributesW(name.wide);
+    return found != 0xFFFFFFFFu && (found & 16u) == 0u;
+}
+
+// Deletes the file for good. It does not go to the recycle bin.
+template<P> bool delete_file(const P& path) {
+    FilePath name{string{path}};
+    if (name.wide == nullptr) return false;
+    return file_windows::DeleteFileW(name.wide) != 0;
+}

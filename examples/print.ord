@@ -1,0 +1,13 @@
+#include "../print.ord"
+
+int main() {
+    int scores[3]{8, 10, 6};
+    int total{0};
+    for (int i{0}; i < countof(scores); ++i) total += scores[i];
+
+    print("Scores: ", scores);
+    print("Total: ", total);
+    print("Average: ", (double)total / 3.0);
+    print("Passed: ", total > 20);
+    return 0;
+}
