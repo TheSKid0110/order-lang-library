@@ -1,6 +1,6 @@
 # Libraries for Order
 
-Small files that make everyday things easier. Everything here is for Windows x64 and [Order](https://github.com/TheSKid0110/order-lang). Programs with several separately compiled files need Order 0.10.8 or newer.
+Small files that make everyday things easier. Everything here is for Windows x64 and [Order](https://github.com/TheSKid0110/order-lang). They need Order 0.10.9 or newer.
 
 Put the `.ord` files next to your program and include what you need. `print.ord` and `string.ord` use `number.ord`, `list.ord` uses `string.ord`, `file.ord` uses `list.ord`, and `input.ord` uses `print.ord` and `list.ord`, so keep the files together. Then build as usual:
 

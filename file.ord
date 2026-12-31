@@ -46,7 +46,7 @@ private void* file_open(const string& path, unsigned int access, unsigned int sh
     FilePath name{path};
     if (name.wide == nullptr) return nullptr;
     void* file = file_windows::CreateFileW(name.wide, access, share, nullptr, mode, 128u, nullptr);
-    if ((long)file == -1l) return nullptr;
+    if ((long)file == -1) return nullptr;
     return file;
 }
 
@@ -76,7 +76,7 @@ private bool file_save(const string& path, const string& text, unsigned int acce
     bool good = true;
     while (good && at < text.length()) {
         long size = text.length() - at;
-        if (size > 1048576l) size = 1048576;
+        if (size > 1048576) size = 1048576;
         unsigned int done = 0;
         good = file_windows::WriteFile(file, text.text() + at, (unsigned int)size, &done, nullptr) != 0 && done > 0u;
         at += (long)done;
@@ -118,13 +118,13 @@ template<P, T> bool write_lines(const P& path, const list<T>& lines) {
 private void file_split(const string& text, list<string>& lines) {
     long start = 0;
     // Some programs put three marker bytes in front of UTF-8 text.
-    if (text.length() >= 3l && ((int)text[0] & 0xFF) == 0xEF && ((int)text[1] & 0xFF) == 0xBB && ((int)text[2] & 0xFF) == 0xBF) start = 3;
+    if (text.length() >= 3 && ((int)text[0] & 0xFF) == 0xEF && ((int)text[1] & 0xFF) == 0xBB && ((int)text[2] & 0xFF) == 0xBF) start = 3;
     for (long i = start; i < text.length(); ++i) {
         if (text[i] != '\n') continue;
         long end = i;
-        if (end > start && text[end - 1l] == '\r') --end;
+        if (end > start && text[end - 1] == '\r') --end;
         lines.add(text.part(start, end - start));
-        start = i + 1l;
+        start = i + 1;
     }
     if (start < text.length()) lines.add(text.part(start, text.length() - start));
 }

@@ -6,7 +6,7 @@ struct Player {
     int score;
 
     // sort uses < and print uses text().
-    bool operator<(const Player& other) const { return score < other.score; }
+    bool operator<(const Player& left, const Player& right) { return left.score < right.score; }
     string text() const { return name + ": " + score; }
 };
 

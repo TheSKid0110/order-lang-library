@@ -12,18 +12,18 @@ struct Tree {
 struct Tracked {
     int id;
     Tracked* self;
-    Tracked(int n) { id = n; self = this; ++alive; }
-    Tracked(const Tracked& other) { id = other.id; self = this; ++alive; }
+    Tracked(int n) { id = n; self = &this; ++alive; }
+    Tracked(const Tracked& other) { id = other.id; self = &this; ++alive; }
     ~Tracked() { --alive; self = nullptr; }
-    bool good() const { return self == this; }
+    bool good() const { return self == &this; }
     string text() const { return string{"#"} + id; }
 };
 
 struct Player {
     string name;
     int score;
-    bool operator<(const Player& other) const { return score < other.score; }
-    bool operator==(const Player& other) const { return name == other.name; }
+    bool operator<(const Player& left, const Player& right) { return left.score < right.score; }
+    bool operator==(const Player& left, const Player& right) { return left.name == right.name; }
     string text() const { return name + " " + score; }
 };
 

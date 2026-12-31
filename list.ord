@@ -46,8 +46,8 @@ private:
     // once the new items are in, because they may be copies of old ones.
     void* grow(long wanted) {
         if (wanted <= room) return nullptr;
-        room = wanted < room * 2l ? room * 2l : wanted;
-        if (room < 4l) room = 4;
+        room = wanted < room * 2 ? room * 2 : wanted;
+        if (room < 4) room = 4;
         void* old = data;
         if (LIST_IS_PLAIN) {
             data = alloc((unsigned long)room * sizeof(T));
@@ -96,7 +96,7 @@ public:
         room = 0;
     }
     list(const list& other) { copy(other); }
-    list(const T (&items)[]) {
+    list(const T[]& items) {
         data = nullptr;
         used = 0;
         room = 0;
@@ -108,25 +108,24 @@ public:
         free data;
     }
 
-    list& operator=(const list& other) {
-        // Copy before freeing: the other list may be inside this one.
-        list fresh = other;
-        void* old = data;
-        long count = used;
-        data = fresh.data;
-        used = fresh.used;
-        room = fresh.room;
+    void operator=(list& left, const list& right) {
+        // Copy before freeing: the right list may be inside the left one.
+        list fresh = right;
+        void* old = left.data;
+        long count = left.used;
+        left.data = fresh.data;
+        left.used = fresh.used;
+        left.room = fresh.room;
         fresh.data = old;
         fresh.used = count;
-        return *this;
     }
 
     long length() const { return used; }
-    bool is_empty() const { return used == 0l; }
+    bool is_empty() const { return used == 0; }
 
     // The position is not checked.
-    T& operator[](long position) { return *at(position); }
-    const T& operator[](long position) const { return *at(position); }
+    T& operator[](list& items, long position) { return *items.at(position); }
+    const T& operator[](const list& items, long position) { return *items.at(position); }
 
     // Adds one or more items at the end.
     void add(auto&... values) {
@@ -137,16 +136,16 @@ public:
 
     // Puts an item at a position and moves the later ones up.
     template<V> void insert(long position, const V& value) {
-        if (position < 0l) position = 0;
+        if (position < 0) position = 0;
         if (position > used) position = used;
-        void* old = grow(used + 1l);
+        void* old = grow(used + 1);
         put(position, value);
         free old;
     }
 
     // Takes an item out and moves the later ones down.
     void remove_at(long position) {
-        if (position < 0l || position >= used) return;
+        if (position < 0 || position >= used) return;
         T* item = at(position);
         --used;
         if (LIST_IS_PLAIN) list_close((T*)data, position, used);
@@ -156,11 +155,11 @@ public:
         }
     }
 
-    void remove_last() { remove_at(used - 1l); }
+    void remove_last() { remove_at(used - 1); }
 
     // Removes every item and keeps the room for new ones.
     void clear() {
-        while (used > 0l) remove_last();
+        while (used > 0) remove_last();
     }
 
     // The position of the first equal item, or -1.
@@ -168,14 +167,14 @@ public:
         for (long i = 0; i < used; ++i) {
             if (*at(i) == value) return i;
         }
-        return -1l;
+        return -1;
     }
 
-    template<V> bool contains(const V& value) const { return find(value) >= 0l; }
+    template<V> bool contains(const V& value) const { return find(value) >= 0; }
 
     // Smallest first, using <. Equal items keep their order.
     void sort() {
-        if (used < 2l) return;
+        if (used < 2) return;
         void* spare = nullptr;
         if (LIST_IS_PLAIN) {
             spare = alloc((unsigned long)used * sizeof(T));
@@ -188,9 +187,9 @@ public:
     }
 
     void reverse() {
-        for (long i = 0; i < used / 2l; ++i) {
-            if (LIST_IS_PLAIN) list_swap((T*)data + i, (T*)data + (used - 1l - i));
-            else list_swap((T**)data + i, (T**)data + (used - 1l - i));
+        for (long i = 0; i < used / 2; ++i) {
+            if (LIST_IS_PLAIN) list_swap((T*)data + i, (T*)data + (used - 1 - i));
+            else list_swap((T**)data + i, (T**)data + (used - 1 - i));
         }
     }
 
@@ -198,7 +197,7 @@ public:
     string text() const {
         string result{"["};
         for (long i = 0; i < used; ++i) {
-            if (i > 0l) result += ", ";
+            if (i > 0) result += ", ";
             list_show(result, *at(i));
         }
         result += "]";
@@ -212,11 +211,11 @@ private template<S> void list_copy(const S* from, S* into, long count) {
 }
 
 private template<S> void list_shift(S* slots, long position, long count) {
-    for (long i = count - 1l; i > position; --i) *slots[i] = *slots[i - 1l];
+    for (long i = count - 1; i > position; --i) *slots[i] = *slots[i - 1];
 }
 
 private template<S> void list_close(S* slots, long position, long count) {
-    for (long i = position; i < count; ++i) *slots[i] = *slots[i + 1l];
+    for (long i = position; i < count; ++i) *slots[i] = *slots[i + 1];
 }
 
 private template<S> void list_swap(S* first, S* second) {
@@ -229,8 +228,8 @@ private template<S> void list_swap(S* first, S* second) {
 private template<T, S> void list_sort(S* slots, S* spare, long count) {
     S* from = slots;
     S* into = spare;
-    for (long run = 1; run < count; run *= 2l) {
-        for (long start = 0; start < count; start += run * 2l) {
+    for (long run = 1; run < count; run *= 2) {
+        for (long start = 0; start < count; start += run * 2) {
             long middle = start + run < count ? start + run : count;
             long end = middle + run < count ? middle + run : count;
             long left = start;

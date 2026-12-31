@@ -42,9 +42,9 @@ private bool input_console(void* handle, string& text) {
     }
     // Ctrl+Z at the start of a line means there is no more input.
     if (wide[0] == (unsigned short)26) return false;
-    long length = wide.length() - 1l;
-    if (length > 0l && wide[length - 1l] == (unsigned short)13) --length;
-    if (length == 0l) return true;
+    long length = wide.length() - 1;
+    if (length > 0 && wide[length - 1] == (unsigned short)13) --length;
+    if (length == 0) return true;
     int size = input_windows::WideCharToMultiByte(65001u, 0u, &wide[0], (int)length, nullptr, 0, nullptr, nullptr);
     char* bytes = (char*)alloc(size);
     input_windows::WideCharToMultiByte(65001u, 0u, &wide[0], (int)length, bytes, size, nullptr, nullptr);
@@ -79,12 +79,12 @@ bool read_line(string& text) {
             ended = true;
         }
     }
-    if (ended && text.ends_with('\r')) text = text.part(0l, text.length() - 1l);
+    if (ended && text.ends_with('\r')) text = text.part(0, text.length() - 1);
     // Some programs put three marker bytes in front of UTF-8 text.
     if (any && !input_started) {
         input_started = true;
-        if (text.length() >= 3l && ((int)text[0] & 0xFF) == 0xEF && ((int)text[1] & 0xFF) == 0xBB && ((int)text[2] & 0xFF) == 0xBF) {
-            text = text.part(3l, text.length() - 3l);
+        if (text.length() >= 3 && ((int)text[0] & 0xFF) == 0xEF && ((int)text[1] & 0xFF) == 0xBB && ((int)text[2] & 0xFF) == 0xBF) {
+            text = text.part(3, text.length() - 3);
         }
     }
     return any;
@@ -98,7 +98,7 @@ private bool input_take(const string& answer, string& value) {
 private void input_help(const string& value) { }
 
 private bool input_take(const string& answer, char& value) {
-    if (answer.length() != 1l) return false;
+    if (answer.length() != 1) return false;
     value = answer[0];
     return true;
 }

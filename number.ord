@@ -37,7 +37,7 @@ private int number_write(char* target, unsigned int value) { return number_write
 private int number_write(char* target, unsigned short value) { return number_write(target, (unsigned long)value); }
 private int number_write(char* target, unsigned char value) { return number_write(target, (unsigned long)value); }
 
-private int number_copy(char* target, const char (&text)[]) {
+private int number_copy(char* target, const char[]& text) {
     int length = 0;
     while (text[length] != '\0') {
         *target[length] = text[length];

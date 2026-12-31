@@ -16,15 +16,14 @@ private:
     long used;
     long room;
 
-    // Joins two pieces of text into new storage.
-    void start(const char* first, long first_length, const char* second, long second_length) {
-        used = first_length + second_length;
-        room = used;
+    // Copies the text into new storage, with spare room to add more.
+    void start(const char* other, long length, long spare) {
+        used = length;
+        room = length + spare;
         data = nullptr;
-        if (used == 0l) return;
-        data = (char*)alloc(used + 1l);
-        for (long i = 0; i < first_length; ++i) *data[i] = *first[i];
-        for (long i = 0; i < second_length; ++i) *data[first_length + i] = *second[i];
+        if (room == 0) return;
+        data = (char*)alloc(room + 1);
+        string_copy(other, data, length);
         *data[used] = '\0';
     }
 
@@ -34,13 +33,10 @@ public:
         used = 0;
         room = 0;
     }
-    string(const string& other) { start(other.text(), other.length(), nullptr, 0l); }
-    string(const char (&other)[]) { start(&other, string_length(other), nullptr, 0l); }
-    string(const char* other) { start(other, string_length(other), nullptr, 0l); }
-    string(const char* other, long length) { start(other, length, nullptr, 0l); }
-    string(const char* first, long first_length, const char* second, long second_length) {
-        start(first, first_length, second, second_length);
-    }
+    string(const string& other) { start(other.text(), other.length(), 0); }
+    string(const char[]& other) { start(&other, string_length(other), 0); }
+    string(const char* other) { start(other, string_length(other), 0); }
+    string(const char* other, long length) { start(other, length, 0); }
     ~string() { free data; }
 
     // The text with a zero at the end, ready for print and Windows functions.
@@ -49,28 +45,28 @@ public:
         return data;
     }
     long length() const { return used; }
-    bool is_empty() const { return used == 0l; }
+    bool is_empty() const { return used == 0; }
 
-    char& operator[](long position) { return *data[position]; }
-    char operator[](long position) const { return *data[position]; }
+    char& operator[](string& text, long position) { return *text.data[position]; }
+    char operator[](const string& text, long position) { return *text.data[position]; }
 
     // Adds text at the end.
     void append(const char* other, long length) {
-        if (length <= 0l) return;
+        if (length <= 0) return;
         if (used + length <= room) {
-            for (long i = 0; i < length; ++i) *data[used + i] = *other[i];
+            string_copy(other, data + used, length);
             used += length;
             *data[used] = '\0';
             return;
         }
         // Copy before freeing: the added text may be part of this string.
         long wanted = used + length;
-        long larger = room * 2l;
+        long larger = room * 2;
         if (larger < wanted) larger = wanted;
-        if (larger < 15l) larger = 15;
-        char* fresh = (char*)alloc(larger + 1l);
-        for (long i = 0; i < used; ++i) *fresh[i] = *data[i];
-        for (long i = 0; i < length; ++i) *fresh[used + i] = *other[i];
+        if (larger < 15) larger = 15;
+        char* fresh = (char*)alloc(larger + 1);
+        string_copy(data, fresh, used);
+        string_copy(other, fresh + used, length);
         *fresh[wanted] = '\0';
         free data;
         data = fresh;
@@ -80,64 +76,60 @@ public:
 
     void assign(const char* other, long length) {
         if (length <= room && data != nullptr) {
-            for (long i = 0; i < length; ++i) *data[i] = *other[i];
+            string_copy(other, data, length);
             used = length;
             *data[used] = '\0';
             return;
         }
         char* old = data;
-        start(other, length, nullptr, 0l);
+        start(other, length, 0);
         free old;
     }
 
-    string& operator=(const string& other) { assign(other.text(), other.length()); return *this; }
-    string& operator=(const char (&other)[]) { assign(&other, string_length(other)); return *this; }
-    string& operator=(const char* other) { assign(other, string_length(other)); return *this; }
+    // The right side can be a string, text in quotes, a char* or a char.
+    void operator=(string& left, const string& right) { left.assign(right.text(), right.length()); }
+    template<T> void operator=(string& left, const T& right) { left.assign(string_start(right), string_length(right)); }
 
-    string& operator+=(const string& other) { append(other.text(), other.length()); return *this; }
-    string& operator+=(const char (&other)[]) { append(&other, string_length(other)); return *this; }
-    string& operator+=(const char* other) { append(other, string_length(other)); return *this; }
-    string& operator+=(char other) { append(&other, 1l); return *this; }
-
-    string operator+(const string& other) const { return string_join(*this, other); }
-    string operator+(const char (&other)[]) const { return string_join(*this, other); }
-    string operator+(const char* other) const { return string_join(*this, other); }
-    string operator+(char other) const { return string_join(*this, other); }
+    void operator+=(string& left, const string& right) { left.append(right.text(), right.length()); }
+    void operator+=(string& left, const char[]& right) { left.append(&right, string_length(right)); }
+    void operator+=(string& left, const char* right) { left.append(right, string_length(right)); }
+    void operator+=(string& left, char right) { left.append(&right, 1); }
 
     // Numbers join as text: string{"Score: "} + 5
-#define STRING_NUMBER(T) \
-    string operator+(T other) const { \
-        char number[40]; \
-        number_to_text(&number, other); \
-        return string_join(*this, number); \
-    } \
-    string& operator+=(T other) { \
-        char number[40]; \
-        append(&number, (long)number_to_text(&number, other)); \
-        return *this; \
+    template<T> void operator+=(string& left, const T& number) {
+        char digits[40];
+        left.append(&digits, number_to_text(&digits, number));
     }
-    STRING_NUMBER(short)
-    STRING_NUMBER(int)
-    STRING_NUMBER(long)
-    STRING_NUMBER(unsigned char)
-    STRING_NUMBER(unsigned short)
-    STRING_NUMBER(unsigned int)
-    STRING_NUMBER(unsigned long)
-    STRING_NUMBER(float)
-    STRING_NUMBER(double)
-#undef STRING_NUMBER
 
-#define STRING_COMPARE(op) \
-    bool operator op(const string& other) const { return string_compare(*this, other) op 0; } \
-    bool operator op(const char (&other)[]) const { return string_compare(*this, other) op 0; } \
-    bool operator op(const char* other) const { return string_compare(*this, other) op 0; }
-    STRING_COMPARE(==)
-    STRING_COMPARE(!=)
-    STRING_COMPARE(<)
-    STRING_COMPARE(>)
-    STRING_COMPARE(<=)
-    STRING_COMPARE(>=)
-#undef STRING_COMPARE
+    // Anything that works with += works with + on either side.
+    string operator+(const string& left, const string& right) {
+        string result;
+        result.start(left.text(), left.length(), right.length());
+        result += right;
+        return result;
+    }
+    template<T> string operator+(const string& left, const T& right) {
+        string result;
+        result.start(left.text(), left.length(), 40);
+        result += right;
+        return result;
+    }
+    template<T> string operator+(const T& left, const string& right) {
+        string result;
+        result.start(nullptr, 0, right.length() + 40);
+        result += left;
+        result += right;
+        return result;
+    }
+
+    // Order works out != > <= and >= from these.
+    bool operator==(const string& left, const string& right) { return string_compare(left, right) == 0; }
+    template<T> bool operator==(const string& left, const T& right) { return string_compare(left, right) == 0; }
+    template<T> bool operator==(const T& left, const string& right) { return string_compare(left, right) == 0; }
+
+    bool operator<(const string& left, const string& right) { return string_compare(left, right) < 0; }
+    template<T> bool operator<(const string& left, const T& right) { return string_compare(left, right) < 0; }
+    template<T> bool operator<(const T& left, const string& right) { return string_compare(left, right) < 0; }
 
     void clear() {
         used = 0;
@@ -145,20 +137,20 @@ public:
     }
 
     // The position of the first match, or -1. The second form starts further on.
-    template<T> long find(const T& what) const { return find(what, 0l); }
+    template<T> long find(const T& what) const { return find(what, 0); }
     template<T> long find(const T& what, long from) const {
         const char* wanted = string_start(what);
         long length = string_length(what);
-        if (from < 0l) from = 0;
+        if (from < 0) from = 0;
         for (long at = from; at + length <= used; ++at) {
             long same = 0;
             while (same < length && *data[at + same] == *wanted[same]) ++same;
             if (same == length) return at;
         }
-        return -1l;
+        return -1;
     }
 
-    template<T> bool contains(const T& what) const { return find(what) >= 0l; }
+    template<T> bool contains(const T& what) const { return find(what) >= 0; }
 
     template<T> bool starts_with(const T& what) const {
         long length = string_length(what);
@@ -172,9 +164,9 @@ public:
 
     // A copy of some of the text. It stops at the end if there is less.
     string part(long from, long count) const {
-        if (from < 0l) from = 0;
+        if (from < 0) from = 0;
         if (from > used) from = used;
-        if (count < 0l) count = 0;
+        if (count < 0) count = 0;
         if (count > used - from) count = used - from;
         return string{text() + from, count};
     }
@@ -182,17 +174,17 @@ public:
     // Changes every match.
     template<A, B> void replace(const A& what, const B& replacement) {
         long length = string_length(what);
-        if (length == 0l) return;
+        if (length == 0) return;
         string result;
         long from = 0;
         while (true) {
             long at = find(what, from);
-            if (at < 0l) break;
+            if (at < 0) break;
             result.append(text() + from, at - from);
             result.append(string_start(replacement), string_length(replacement));
             from = at + length;
         }
-        if (from == 0l) return;
+        if (from == 0) return;
         result.append(text() + from, used - from);
         // Swap, so the old text is freed with result.
         char* old = data;
@@ -205,23 +197,27 @@ public:
 
 // Where each kind of text starts, and how long it is.
 private const char* string_start(const string& text) { return text.text(); }
-private const char* string_start(const char (&text)[]) { return &text; }
+private const char* string_start(const char[]& text) { return &text; }
 private const char* string_start(const char* text) { return text; }
 private const char* string_start(const char& text) { return &text; }
 
+private void string_copy(const char* from, char* into, long count) {
+    for (long i = 0; i < count; ++i) *into[i] = *from[i];
+}
+
 private long string_length(const string& text) { return text.length(); }
-private long string_length(const char (&text)[]) {
+private long string_length(const char[]& text) {
     long length = 0;
     while (length < (long)countof(text) && text[length] != '\0') ++length;
     return length;
 }
 private long string_length(const char* text) {
-    if (text == nullptr) return 0l;
+    if (text == nullptr) return 0;
     long length = 0;
     while (*text[length] != '\0') ++length;
     return length;
 }
-private long string_length(const char& text) { return 1l; }
+private long string_length(const char& text) { return 1; }
 
 // Below zero, zero or above zero, like the order in a dictionary of bytes.
 private int string_order(const char* first, long first_length, const char* second, long second_length) {
@@ -237,41 +233,3 @@ private int string_order(const char* first, long first_length, const char* secon
 private template<A, B> int string_compare(const A& first, const B& second) {
     return string_order(string_start(first), string_length(first), string_start(second), string_length(second));
 }
-
-private template<A, B> string string_join(const A& first, const B& second) {
-    return string{string_start(first), string_length(first), string_start(second), string_length(second)};
-}
-
-private template<T> string string_number(const T& first, const string& second) {
-    char number[40];
-    number_to_text(&number, first);
-    return string_join(number, second);
-}
-
-// Text or a number on the left: "Hi " + name
-#define STRING_LEFT(type, name, left, value) type operator name(left, const string& b) { return value; }
-
-#define STRING_COMPARE(op) \
-    STRING_LEFT(bool, op, const char (&a)[], string_compare(a, b) op 0) \
-    STRING_LEFT(bool, op, const char* a, string_compare(a, b) op 0)
-STRING_COMPARE(==)
-STRING_COMPARE(!=)
-STRING_COMPARE(<)
-STRING_COMPARE(>)
-STRING_COMPARE(<=)
-STRING_COMPARE(>=)
-#undef STRING_COMPARE
-
-STRING_LEFT(string, +, const char (&a)[], string_join(a, b))
-STRING_LEFT(string, +, const char* a, string_join(a, b))
-STRING_LEFT(string, +, char a, string_join(a, b))
-STRING_LEFT(string, +, short a, string_number(a, b))
-STRING_LEFT(string, +, int a, string_number(a, b))
-STRING_LEFT(string, +, long a, string_number(a, b))
-STRING_LEFT(string, +, unsigned char a, string_number(a, b))
-STRING_LEFT(string, +, unsigned short a, string_number(a, b))
-STRING_LEFT(string, +, unsigned int a, string_number(a, b))
-STRING_LEFT(string, +, unsigned long a, string_number(a, b))
-STRING_LEFT(string, +, float a, string_number(a, b))
-STRING_LEFT(string, +, double a, string_number(a, b))
-#undef STRING_LEFT

@@ -68,7 +68,7 @@ private void print_byte(PrintBuffer& out, char value) {
     ++out.used;
 }
 
-private void print_text(PrintBuffer& out, const char (&text)[]) {
+private void print_text(PrintBuffer& out, const char[]& text) {
     for (unsigned long i = 0; i < countof(text) && text[i] != '\0'; ++i) print_byte(out, text[i]);
 }
 
@@ -131,7 +131,7 @@ private template<T> void print_value(PrintBuffer& out, const T* pointer) {
 private template<T> void print_value(PrintBuffer& out, T* pointer) { print_value(out, (const T*)pointer); }
 
 // An array of char is text. Any other array shows its elements: [1, 2, 3]
-private template<T> void print_array(PrintBuffer& out, const T (&items)[]) {
+private template<T> void print_array(PrintBuffer& out, const T[]& items) {
     if (typeof(items[0]) == char || typeof(items[0]) == const char) {
         print_text(out, items);
         return;
@@ -145,7 +145,7 @@ private template<T> void print_array(PrintBuffer& out, const T (&items)[]) {
 }
 
 // A grid shows its rows: [[1, 2], [3, 4]]
-private template<T> void print_rows(PrintBuffer& out, const T (&rows)[][]) {
+private template<T> void print_rows(PrintBuffer& out, const T[][]& rows) {
     print_byte(out, '[');
     for (unsigned long i = 0; i < countof(rows); ++i) {
         if (i > 0) print_text(out, ", ");
@@ -155,10 +155,10 @@ private template<T> void print_rows(PrintBuffer& out, const T (&rows)[][]) {
 }
 
 // Sizes known while compiling and sizes known only while running.
-private template<T, long N> void print_value(PrintBuffer& out, const T (&items)[N]) { print_array(out, items); }
-private template<T> void print_value(PrintBuffer& out, const T (&items)[]) { print_array(out, items); }
-private template<T, long N, long M> void print_value(PrintBuffer& out, const T (&rows)[N][M]) { print_rows(out, rows); }
-private template<T> void print_value(PrintBuffer& out, const T (&rows)[][]) { print_rows(out, rows); }
+private template<T, long N> void print_value(PrintBuffer& out, const T[N]& items) { print_array(out, items); }
+private template<T> void print_value(PrintBuffer& out, const T[]& items) { print_array(out, items); }
+private template<T, long N, long M> void print_value(PrintBuffer& out, const T[N][M]& rows) { print_rows(out, rows); }
+private template<T> void print_value(PrintBuffer& out, const T[][]& rows) { print_rows(out, rows); }
 
 // Anything else needs a text() method that returns what to show.
 private template<T> void print_value(PrintBuffer& out, const T& value) { print_value(out, value.text()); }
