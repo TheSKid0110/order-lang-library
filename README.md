@@ -1,6 +1,6 @@
 # Libraries for Order
 
-Small files that make everyday things easier. Everything here is for Windows x64 and [Order](https://github.com/TheSKid0110/order-lang). They need Order 0.10.9 or newer.
+Small files that make everyday things easier. Everything here is for Windows x64 and [Order](https://github.com/TheSKid0110/order-lang). They need Order 0.10.12 or newer.
 
 Put the `.ord` files next to your program and include what you need. `print.ord` and `string.ord` use `number.ord`, `list.ord` uses `string.ord`, `file.ord` uses `list.ord`, and `input.ord` uses `print.ord` and `list.ord`, so keep the files together. Then build as usual:
 
@@ -88,7 +88,8 @@ Score: 42
 | `s + "more"` | Makes a new string |
 | `==` `!=` `<` `>` `<=` `>=` | Compares by bytes, so capitals come before small letters |
 | `s[0]` | One `char`, to read or change. The position is not checked |
-| `s.length()` `s.is_empty()` `s.clear()` | |
+| `for (char c : s)` | Goes through every `char`. `char& c` can change them |
+| `s.length()` `s.is_empty()` `s.clear()` | `countof(s)` is the length too |
 | `s.find("a")` `s.find("a", 5)` | Position of the first match, or -1. The second starts at 5 |
 | `s.contains("a")` `s.starts_with("a")` `s.ends_with("a")` | `true` or `false` |
 | `s.part(2, 3)` | A copy of 3 bytes from position 2 |
@@ -113,7 +114,7 @@ int main() {
 
     list<string> names;
     names.add("Ada", "Bob");
-    for (long i = 0; i < names.length(); ++i) print(names[i]);
+    for (string& name : names) print(name);
     return 0;
 }
 ~~~
@@ -131,7 +132,8 @@ Bob
 | `a.insert(0, 5)` | Puts an item at a position and moves the later ones up |
 | `a.remove_at(0)` `a.remove_last()` `a.clear()` | Removes one item, the last one, or all |
 | `a[0]` | One item, to read or change. The position is not checked |
-| `a.length()` `a.is_empty()` | |
+| `for (int x : a)` | Goes through every item. `int& x` can change them |
+| `a.length()` `a.is_empty()` | `countof(a)` is the length too |
 | `a.find(5)` `a.contains(5)` | Position of the first equal item or -1, and `true` or `false` |
 | `a.sort()` `a.reverse()` | Smallest first. Equal items keep their order |
 | `a.text()` | The items as a `string`, such as `[1, 2, 3]`. `print` uses it |

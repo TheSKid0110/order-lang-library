@@ -47,6 +47,9 @@ public:
     long length() const { return used; }
     bool is_empty() const { return used == 0; }
 
+    // Makes countof(text) and for (char c : text) work.
+    long operator countof(const string& text) { return text.used; }
+
     char& operator[](string& text, long position) { return *text.data[position]; }
     char operator[](const string& text, long position) { return *text.data[position]; }
 

@@ -192,5 +192,13 @@ int main() {
     for (int i = 0; i < 1000; ++i) equal.add(Player{string{""} + i, i % 3});
     equal.sort();
     print(equal[0].name, " ", equal[1].name, " ", equal[334].name, " ", equal[999].name);
+    list<int> loop;
+    loop.add(1, 2, 3);
+    for (int& x : loop) x *= 2;
+    for (int x : loop) x = 0;
+    list<string> shouts;
+    shouts.add("a", "b");
+    for (string& shout : shouts) shout += "!";
+    print(loop, " ", countof(loop), " ", shouts);
     return 0;
 }

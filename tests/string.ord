@@ -86,5 +86,10 @@ int main() {
     change(shared);
     print(shared, " ", greet(string{"Bo"}), " ", greet(s), " ", copied(s), " ", s);
     print(Point{3, 4});
+    string loop{"a b c"};
+    for (char& c : loop) if (c == ' ') c = '-';
+    int letters{0};
+    for (char c : loop) if (c != '-') ++letters;
+    print(loop, " ", countof(loop), " ", letters);
     return 0;
 }

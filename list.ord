@@ -123,6 +123,9 @@ public:
     long length() const { return used; }
     bool is_empty() const { return used == 0; }
 
+    // Makes countof(items) and for (T& item : items) work.
+    long operator countof(const list& items) { return items.used; }
+
     // The position is not checked.
     T& operator[](list& items, long position) { return *items.at(position); }
     const T& operator[](const list& items, long position) { return *items.at(position); }
