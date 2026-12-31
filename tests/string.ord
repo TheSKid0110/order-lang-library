@@ -91,5 +91,8 @@ int main() {
     int letters{0};
     for (char c : loop) if (c != '-') ++letters;
     print(loop, " ", countof(loop), " ", letters);
+    string direct = "direct";
+    for (string word : {"one", "three"}) direct += word.length();
+    print(direct);
     return 0;
 }

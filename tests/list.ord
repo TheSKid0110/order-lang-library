@@ -200,5 +200,9 @@ int main() {
     shouts.add("a", "b");
     for (string& shout : shouts) shout += "!";
     print(loop, " ", countof(loop), " ", shouts);
+    list<int> direct{1, 2, 3};
+    list<string> short_words = {"x", "y"};
+    list<list<int>> rows{{1, 2}, {3}};
+    print(direct, " ", short_words, " ", rows);
     return 0;
 }

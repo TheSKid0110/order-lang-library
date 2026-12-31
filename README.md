@@ -1,6 +1,6 @@
 # Libraries for Order
 
-Small files that make everyday things easier. Everything here is for Windows x64 and [Order](https://github.com/TheSKid0110/order-lang). They need Order 0.10.12 or newer.
+Small files that make everyday things easier. Everything here is for Windows x64 and [Order](https://github.com/TheSKid0110/order-lang). They need Order 0.10.13 or newer.
 
 Put the `.ord` files next to your program and include what you need. `print.ord` and `string.ord` use `number.ord`, `list.ord` uses `string.ord`, `file.ord` uses `list.ord`, and `input.ord` uses `print.ord` and `list.ord`, so keep the files together. Then build as usual:
 
@@ -83,7 +83,7 @@ Score: 42
 
 | You write | What it does |
 | --- | --- |
-| `string s{"text"};` | Makes a string. `string s = "text";` does not work in Order |
+| `string s = "text";` `string s{"text"};` | Makes a string |
 | `s = "new";` `s += "more";` | Replaces the text, or adds to the end. Numbers and letters can be added too |
 | `s + "more"` | Makes a new string |
 | `==` `!=` `<` `>` `<=` `>=` | Compares by bytes, so capitals come before small letters |
@@ -127,7 +127,7 @@ Bob
 
 | You write | What it does |
 | --- | --- |
-| `list<int> a;` `list<int> a{array};` | An empty list, or one filled from an array. `list<int> a{1, 2, 3}` does not work in Order |
+| `list<int> a;` `list<int> a{1, 2, 3};` `list<int> a{array};` | An empty list, or one filled from values or an array |
 | `a.add(5)` `a.add(1, 2, 3)` | Adds items at the end |
 | `a.insert(0, 5)` | Puts an item at a position and moves the later ones up |
 | `a.remove_at(0)` `a.remove_last()` `a.clear()` | Removes one item, the last one, or all |
