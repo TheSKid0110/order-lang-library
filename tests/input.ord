@@ -1,0 +1,82 @@
+#include "../input.ord"
+
+// Run with tests/input.txt as input.
+template<T> void check(const char* text, T start) {
+    T value = start;
+    bool good = text_to_number(text, value);
+    print("[", text, "] ", good, " ", value);
+}
+
+int main() {
+    string name;
+    int age{-1};
+    bool good = ask("Name? ", name);
+    print(good, " ", name, " ", name.length());
+    good = ask("Age? ", age);
+    print(good, " ", age);
+    double size{0.0};
+    good = ask(string{"Size? "}, size);
+    print(good, " ", size);
+    bool sure{false};
+    good = ask("Sure? ", sure);
+    print(good, " ", sure);
+    good = ask("Really? ", sure);
+    print(good, " ", sure);
+    char letter{'-'};
+    good = ask("Letter? ", letter);
+    print(good, " ", letter);
+    unsigned char small{0};
+    good = ask("Small? ", small);
+    print(good, " ", small);
+    string line{"old"};
+    good = read_line(line);
+    print(good, " ", line.length());
+    good = read_line(line);
+    print(good, " ", line.length(), " ", line.ends_with("end"));
+    good = ask("Number? ", age);
+    print(good, " ", age);
+    good = ask("More? ", age);
+    print(good, " ", age);
+    good = read_line(line);
+    print(good, " ", line.length());
+
+    check(&"2147483647", 0);
+    check(&"2147483648", 0);
+    check(&"-2147483648", 0);
+    check(&"-2147483649", 0);
+    check(&"9223372036854775807", 0l);
+    check(&"9223372036854775808", 0l);
+    check(&"-9223372036854775808", 0l);
+    check(&"18446744073709551615", 0ul);
+    check(&"18446744073709551616", 0ul);
+    check(&"99999999999999999999999", 0ul);
+    check(&"-1", 5u);
+    check(&"-0", 5u);
+    check(&"-32768", (short)0);
+    check(&"32768", (short)0);
+    check(&"65536", (unsigned short)1);
+    check(&"256", (unsigned char)1);
+    check(&" \t+7 ", 0);
+    check(&"", 3);
+    check(&"-", 3);
+    check(&"--1", 3);
+    check(&"1 2", 3);
+    check(&"0x10", 3);
+    check(&"1.5", 3);
+    check(&"1.5", 0.0);
+    check(&" -.5e1 ", 0.0);
+    check(&"1e308", 0.0);
+    check(&"1e309", 0.0);
+    check(&"1e39", 0.0f);
+    check(&"0.1", 0.0f);
+    check(&"nan", 0.0);
+    check(&"inf", 0.0);
+    check(&"0x1p3", 0.0);
+    check(&"1,5", 0.0);
+    check(&"1.5.2", 0.0);
+    check(&"1e", 0.0);
+    check(&".", 0.0);
+    check(&"", 0.0);
+    check(&"12abc", 0.0);
+    return 0;
+}

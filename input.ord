@@ -1,0 +1,149 @@
+// input.ord: ask for text and numbers in the console.
+//
+//     #include "input.ord"
+//
+//     string name;
+//     int age;
+//     ask("What is your name? ", name);
+//     ask("How old are you? ", age);
+//
+// The variable decides what is a good answer. For anything else, ask explains
+// what it needs and asks again.
+
+#include "print.ord"
+#include "list.ord"
+
+// The Windows functions sit in a namespace so they cannot clash with yours.
+namespace input_windows {
+    extern "kernel32.dll" {
+        void* GetStdHandle(int which);
+        int GetConsoleMode(void* handle, unsigned int* mode);
+        int ReadFile(void* handle, char* text, unsigned int size, unsigned int* done, void* extra);
+        int ReadConsoleW(void* handle, unsigned short* text, unsigned int size, unsigned int* done, void* control);
+        int WideCharToMultiByte(unsigned int page, unsigned int flags, const unsigned short* wide, int size, char* text, int room, const char* unknown, int* used);
+    }
+}
+
+// Input from a file or another program arrives in blocks. Only read_line uses
+// these, so every file of a program continues where the last one stopped.
+private char input_block[4096];
+private unsigned int input_used{0};
+private unsigned int input_ready{0};
+private bool input_started{false};
+
+private bool input_console(void* handle, string& text) {
+    list<unsigned short> wide;
+    unsigned short part[256];
+    while (true) {
+        unsigned int count = 0;
+        if (input_windows::ReadConsoleW(handle, &part, 256u, &count, nullptr) == 0 || count == 0u) return false;
+        for (unsigned int i = 0; i < count; ++i) wide.add(part[i]);
+        if (part[count - 1u] == (unsigned short)10) break;
+    }
+    // Ctrl+Z at the start of a line means there is no more input.
+    if (wide[0] == (unsigned short)26) return false;
+    long length = wide.length() - 1l;
+    if (length > 0l && wide[length - 1l] == (unsigned short)13) --length;
+    if (length == 0l) return true;
+    int size = input_windows::WideCharToMultiByte(65001u, 0u, &wide[0], (int)length, nullptr, 0, nullptr, nullptr);
+    char* bytes = (char*)alloc(size);
+    input_windows::WideCharToMultiByte(65001u, 0u, &wide[0], (int)length, bytes, size, nullptr, nullptr);
+    text.append(bytes, (long)size);
+    free bytes;
+    return true;
+}
+
+// Waits for a line and puts it in text, without the line ending. Returns false
+// when there is no more input.
+bool read_line(string& text) {
+    text.clear();
+    void* handle = input_windows::GetStdHandle(-10);
+    unsigned int mode = 0;
+    if (input_windows::GetConsoleMode(handle, &mode) != 0) return input_console(handle, text);
+
+    bool any = false;
+    bool ended = false;
+    while (!ended) {
+        if (input_used == input_ready) {
+            input_used = 0;
+            input_ready = 0;
+            if (input_windows::ReadFile(handle, &input_block, 4096u, &input_ready, nullptr) == 0) input_ready = 0;
+            if (input_ready == 0u) break;
+        }
+        any = true;
+        unsigned int start = input_used;
+        while (input_used < input_ready && input_block[input_used] != '\n') ++input_used;
+        text.append(&input_block + start, (long)(input_used - start));
+        if (input_used < input_ready) {
+            ++input_used;
+            ended = true;
+        }
+    }
+    if (ended && text.ends_with('\r')) text = text.part(0l, text.length() - 1l);
+    // Some programs put three marker bytes in front of UTF-8 text.
+    if (any && !input_started) {
+        input_started = true;
+        if (text.length() >= 3l && ((int)text[0] & 0xFF) == 0xEF && ((int)text[1] & 0xFF) == 0xBB && ((int)text[2] & 0xFF) == 0xBF) {
+            text = text.part(3l, text.length() - 3l);
+        }
+    }
+    return any;
+}
+
+// Turns an answer into a value, and says what a good answer looks like.
+private bool input_take(const string& answer, string& value) {
+    value = answer;
+    return true;
+}
+private void input_help(const string& value) { }
+
+private bool input_take(const string& answer, char& value) {
+    if (answer.length() != 1l) return false;
+    value = answer[0];
+    return true;
+}
+private void input_help(char value) { print("Please type one letter."); }
+
+private bool input_take(const string& answer, bool& value) {
+    string word;
+    for (long i = 0; i < answer.length(); ++i) {
+        char letter = answer[i];
+        if (letter == ' ' || letter == '\t') continue;
+        if (letter >= 'A' && letter <= 'Z') letter += (char)32; // to a small letter
+        word += letter;
+    }
+    if (word == "yes" || word == "y") value = true;
+    else if (word == "no" || word == "n") value = false;
+    else return false;
+    return true;
+}
+private void input_help(bool value) { print("Please type yes or no."); }
+
+#define INPUT_NUMBER(T, help) \
+    private bool input_take(const string& answer, T& value) { \
+        return !answer.contains('\0') && text_to_number(answer.text(), value); \
+    } \
+    private void input_help(T value) { print(help); }
+INPUT_NUMBER(short, "Please type a whole number from -32768 to 32767.")
+INPUT_NUMBER(int, "Please type a whole number, up to about 2 billion.")
+INPUT_NUMBER(long, "Please type a whole number.")
+INPUT_NUMBER(unsigned char, "Please type a whole number from 0 to 255.")
+INPUT_NUMBER(unsigned short, "Please type a whole number from 0 to 65535.")
+INPUT_NUMBER(unsigned int, "Please type a whole number from 0 to about 4 billion.")
+INPUT_NUMBER(unsigned long, "Please type a whole number, 0 or more.")
+INPUT_NUMBER(float, "Please type a number, such as 2.5.")
+INPUT_NUMBER(double, "Please type a number, such as 2.5.")
+#undef INPUT_NUMBER
+
+// Shows the question and waits for a good answer. Returns false when there is
+// no more input, and leaves the value alone.
+template<Q, T> bool ask(const Q& question, T& value) {
+    string answer;
+    while (true) {
+        write(question);
+        if (!read_line(answer)) return false;
+        if (input_take(answer, value)) return true;
+        input_help(value);
+    }
+    return false;
+}

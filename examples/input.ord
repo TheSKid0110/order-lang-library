@@ -1,0 +1,18 @@
+#include "../input.ord"
+
+// Adds up prices until you are done.
+int main() {
+    string name;
+    if (!ask("What is your name? ", name)) return 0;
+
+    double total{0.0};
+    bool more{true};
+    while (more) {
+        double price{0.0};
+        if (!ask("Price: ", price)) break;
+        total += price;
+        if (!ask("Another one? ", more)) break;
+    }
+    print(name, ", that is ", total, " in total.");
+    return 0;
+}

@@ -1,0 +1,61 @@
+Name? true Zoë 世 8
+Age? Please type a whole number, up to about 2 billion.
+Age? Please type a whole number, up to about 2 billion.
+Age? Please type a whole number, up to about 2 billion.
+Age? true 42
+Size? Please type a number, such as 2.5.
+Size? true 1.75
+Sure? Please type yes or no.
+Sure? true true
+Really? true false
+Letter? Please type one letter.
+Letter? Please type one letter.
+Letter? true x
+Small? Please type a whole number from 0 to 255.
+Small? Please type a whole number from 0 to 255.
+Small? true 255
+true 0
+true 10003 true
+Number? Please type a whole number, up to about 2 billion.
+Number? true 7
+More? Please type a whole number, up to about 2 billion.
+More? false 7
+false 0
+[2147483647] true 2147483647
+[2147483648] false 0
+[-2147483648] true -2147483648
+[-2147483649] false 0
+[9223372036854775807] true 9223372036854775807
+[9223372036854775808] false 0
+[-9223372036854775808] true -9223372036854775808
+[18446744073709551615] true 18446744073709551615
+[18446744073709551616] false 0
+[99999999999999999999999] false 0
+[-1] false 5
+[-0] true 0
+[-32768] true -32768
+[32768] false 0
+[65536] false 1
+[256] false 1
+[ 	+7 ] true 7
+[] false 3
+[-] false 3
+[--1] false 3
+[1 2] false 3
+[0x10] false 3
+[1.5] false 3
+[1.5] true 1.5
+[ -.5e1 ] true -5.0
+[1e308] true 1e+308
+[1e309] false 0.0
+[1e39] false 0.0
+[0.1] true 0.1
+[nan] false 0.0
+[inf] false 0.0
+[0x1p3] false 0.0
+[1,5] false 0.0
+[1.5.2] false 0.0
+[1e] false 0.0
+[.] false 0.0
+[] false 0.0
+[12abc] false 0.0

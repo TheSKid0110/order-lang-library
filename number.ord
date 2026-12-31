@@ -1,4 +1,4 @@
-// number.ord: turn numbers into text. Used by print.ord and string.ord.
+// number.ord: turn numbers into text and back. The other files use it.
 //
 //     char text[40];
 //     int length = number_to_text(&text, 12.5);
@@ -98,3 +98,79 @@ private int number_write(char* target, double value) { return number_decimal(tar
 private int number_write(char* target, float value) { return number_decimal(target, (double)value, true); }
 
 template<T> int number_to_text(char* target, const T& value) { return number_write(target, value); }
+
+// The way back: reads a number from text that ends with a zero.
+//
+//     int value;
+//     if (text_to_number(&"42", value)) ...
+//
+// Spaces around the number are fine. Anything else, or a number that does not
+// fit, returns false and leaves the value alone.
+
+private bool number_space(char letter) { return letter == ' ' || letter == '\t'; }
+
+private bool number_whole(const char* text, bool& negative, unsigned long& size) {
+    while (number_space(*text)) ++text;
+    negative = *text == '-';
+    if (*text == '-' || *text == '+') ++text;
+    if (*text < '0' || *text > '9') return false;
+    size = 0;
+    while (*text >= '0' && *text <= '9') {
+        unsigned long digit = (unsigned long)(*text - '0');
+        if (size > (18446744073709551615ul - digit) / 10ul) return false;
+        size = size * 10ul + digit;
+        ++text;
+    }
+    while (number_space(*text)) ++text;
+    return *text == '\0';
+}
+
+#define NUMBER_SIGNED(T, largest) bool text_to_number(const char* text, T& value) { \
+    bool negative = false; \
+    unsigned long size = 0; \
+    if (!number_whole(text, negative, size)) return false; \
+    if (size > (negative ? largest + 1ul : largest)) return false; \
+    value = (T)(negative ? 0ul - size : size); \
+    return true; \
+}
+NUMBER_SIGNED(short, 32767ul)
+NUMBER_SIGNED(int, 2147483647ul)
+NUMBER_SIGNED(long, 9223372036854775807ul)
+#undef NUMBER_SIGNED
+
+#define NUMBER_UNSIGNED(T, largest) bool text_to_number(const char* text, T& value) { \
+    bool negative = false; \
+    unsigned long size = 0; \
+    if (!number_whole(text, negative, size)) return false; \
+    if (size > largest || (negative && size > 0ul)) return false; \
+    value = (T)size; \
+    return true; \
+}
+NUMBER_UNSIGNED(unsigned char, 255ul)
+NUMBER_UNSIGNED(unsigned short, 65535ul)
+NUMBER_UNSIGNED(unsigned int, 4294967295ul)
+NUMBER_UNSIGNED(unsigned long, 18446744073709551615ul)
+#undef NUMBER_UNSIGNED
+
+bool text_to_number(const char* text, double& value) {
+    while (number_space(*text)) ++text;
+    // strtod also takes words such as inf and nan, so look at the letters first.
+    const char* end = text;
+    while ((*end >= '0' && *end <= '9') || *end == '.' || *end == '+' || *end == '-' || *end == 'e' || *end == 'E') ++end;
+    char* stop = nullptr;
+    double result = number_windows::strtod(text, &stop);
+    if (end == text || (const char*)stop != end) return false;
+    while (number_space(*end)) ++end;
+    if (*end != '\0' || result - result != 0.0) return false;
+    value = result;
+    return true;
+}
+
+bool text_to_number(const char* text, float& value) {
+    double result = 0.0;
+    if (!text_to_number(text, result)) return false;
+    float small = (float)result;
+    if (small - small != 0.0f) return false;
+    value = small;
+    return true;
+}
